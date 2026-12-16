@@ -18,14 +18,24 @@ DEFAULTS = {
     "project": {"key": "PROJ", "spec_dir": "specs"},
     "branching": {"protected": ["main", "master"], "pattern": "feature/{key}-{slug}"},
     "tests": {"command": "", "lint_command": "", "feature_test_command": "",
-              "feature_test_required": False, "test_name_must_contain_ac_id": True},
+              "integration_command": "", "feature_test_required": False,
+              "test_name_must_contain_ac_id": True, "allowed_skips": 0},
+    # Gate: welche Prüfungen Pflicht sind. Pflicht + nicht konfiguriert = NOT_CONFIGURED und rot.
+    # Optional + nicht konfiguriert = NOT_CONFIGURED, blockiert nicht. FAIL blockiert immer.
+    "gate": {"required": ["tests", "spec-format", "freigaben-analyse", "ac-id-traceability",
+                          "secret-scan", "reviews"],
+             "optional": ["lint", "feature-test", "integration"]},
     "ac_ids": {"pattern": r"AC-(?:[A-Z0-9]+-)*[0-9]+"},
     "risk": {"standard_paths": [], "standard_keywords": [], "always_standard_labels": [],
              "standard_checks": ["Authentifizierung oder Rechte", "Secrets oder Konfiguration",
                                  "Infrastruktur oder Deployment"],
-             "standard_sizes": ["L", "XL"]},
-    "analysis": {"required_in_express": False},
-    "fix": {"max_attempts": 3},
+             "split_sizes": ["L", "XL"],
+             # Risikomerkmale, die Claude in der Spec ankreuzt ("## Risikomerkmale") und die Standard auslösen
+             "standard_features": ["Authentifizierung oder Rechte", "Secrets oder Konfiguration",
+                                   "Infrastruktur oder Deployment", "Datenmigration oder Schemaänderung",
+                                   "Neue externe Schnittstelle"]},
+    "analysis": {"required_in_express": True},   # ab 0.3.0 in beiden Modi Pflicht (Schalter ohne Wirkung)
+    "fix": {"max_attempts": 3, "max_attempts_per_cause": 3, "max_causes": 5},
     "guard": {"protected_paths": [], "blocked_commands": []},
     "jira": {"write_enabled": False, "status_in_progress": "In Progress", "status_in_review": "", "status_done": "Done"},
     "sources": {"jira_project": "", "confluence_space": "", "decision_hub_page": "",

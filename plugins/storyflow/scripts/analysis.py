@@ -9,10 +9,9 @@ Aufruf:
   analysis.py required <KEY>                     Exit 0 = Analyse Pflicht, 1 = nicht Pflicht
   analysis.py show <KEY>
 
-Pflicht ist die Analyse im Standard-Modus (Express überspringt sie).
-Mit `[analysis] required_in_express = true` ist sie zusätzlich im Express-Modus Pflicht,
-sobald die Spec unter "Betroffene Dateien" eine Datei nennt, die es im Repo schon gibt
-(Bestandscode). Das entscheidet dieses Skript, nicht das Modell.
+Pflicht ist die Analyse ab 0.3.0 in beiden Modi: Code, Wiederverwendung, Abhängigkeiten,
+Architekturkonventionen und Umfang der Regressionstests. Express kompakt, Standard tiefer.
+Ohne abgeschlossene Analyse ist keine gemeinsame Freigabe möglich (state.py approve plan).
 
 Ein kritischer Befund blockiert Commits außerhalb von specs/ (Hook guard_bash.py)
 und macht das Gate rot, bis er mit Begründung aufgelöst ist. Jede Auflösung wird mit
@@ -58,23 +57,17 @@ def _section(text: str, heading: str) -> str:
 
 
 def required(key: str) -> tuple[bool, str]:
+    """Ab 0.3.0 ist die Code-Analyse in beiden Modi Pflicht (Express kompakt, Standard tiefer).
+    Der frühere Schalter [analysis] required_in_express hat keine Wirkung mehr."""
     state_file = spec_dir(key) / "state.json"
+    mode = "Express"
     if state_file.exists():
         try:
             if json.loads(state_file.read_text(encoding="utf-8")).get("mode") == "standard":
-                return True, "Standard-Modus"
+                mode = "Standard"
         except json.JSONDecodeError:
             pass
-    if not load_config()["analysis"]["required_in_express"]:
-        return False, "Express (Analyse wird übersprungen)"
-    spec = spec_dir(key) / "spec.md"
-    if spec.exists():
-        touched = re.findall(r"^\s*-\s*`?([\w./\-]+)`?(?:[ \t].*)?$",
-                             _section(spec.read_text(encoding="utf-8"), "Betroffene Dateien"), re.MULTILINE)
-        existing = [t for t in touched if (project_dir() / t).is_file()]
-        if existing:
-            return True, f"Bestandscode betroffen: {', '.join(existing[:3])}"
-    return False, "Express ohne Bestandscode"
+    return True, f"{mode}-Modus (Analyse in beiden Modi Pflicht)"
 
 
 def check(key: str) -> tuple[bool, str]:

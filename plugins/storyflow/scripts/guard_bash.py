@@ -7,10 +7,11 @@ Geblockt werden:
   "+main", "HEAD:main", "refs/heads/main", mit "git -C <pfad>" oder als nackter Push
   von einem geschützten Branch aus
 - Force-Push
-- Code-Commits ohne Build-Freigabe, ohne freigegebene Spec (Standard) oder vor
-  abgeschlossener Pflichtanalyse (state.py can-build)
+- Mergen von Pull Requests (gh pr merge, REST pulls/<n>/merge)
+- Code-Commits ohne gültige gemeinsame Freigabe, vor abgeschlossener Analyse oder mit
+  nicht freigegebenem Refactoring (state.py can-build)
 - Schreibzugriffe per Shell (>, tee, sed -i, mv, cp, rm) auf geschützte Dateien, die
-  Zustandsdateien und die Spec-Freigabe
+  Zustandsdateien, gesperrte spec.md/plan.md und die Zeile 'unlock:' (Spec-Lock)
 - Befehle aus guard.blocked_commands der Projekt-Konfiguration
 
 Das ist ein Sicherheitsgurt, kein Tresor: Wer Shell und Python frei nutzen darf, kann
@@ -32,7 +33,7 @@ SWITCH_HINT = (" Der Befehl wechselt auch den Branch. Der Hook prüft den Branch
                " Branch-Wechsel allein ausführen, Commit/Push danach als eigenen Befehl.")
 WRITE = r"(?:>>?|\btee\b(?:\s+-a)?|\bsed\s+-[a-zA-Z]*i\S*|\bperl\s+-[a-zA-Z]*i\S*|\brm\b)"
 COPY = r"\b(?:cp|mv|ln)\b([^|;&\n]*)"
-STATE_FILES = ("analysis.json", "state.json", "evidence.json")
+STATE_FILES = ("analysis.json", "state.json", "evidence.json", "reviews.json")
 
 
 def _git(*args: str) -> str:
@@ -127,6 +128,10 @@ def main() -> None:
             if re.search(rf"(?:^|[\s:+]|refs/heads/){re.escape(br)}(?=\s|$)", tail):
                 block(f"Push auf geschützten Branch '{br}'. Arbeite über Feature-Branch und PR.")
 
+    # Mergen macht nie Claude (P0-10): weder per gh noch per REST-API
+    if re.search(r"\bgh\s+pr\s+merge\b", cmd) or re.search(r"pulls/\d+/merge\b", cmd):
+        block("Mergen ist Sache eines Menschen. Claude setzt den PR nur auf 'Ready for Review'.")
+
     if re.search(GIT + r"(commit|merge)\b", cmd):
         branch = _git("rev-parse", "--abbrev-ref", "HEAD")
         if branch in protected:
@@ -162,7 +167,15 @@ def main() -> None:
         if writes_to(targets, name):
             block(f"'{name}' wird nur über die Storyflow-Skripte geändert (analysis.py, state.py, gate.py).")
     if writes_to(targets, "spec.md") and re.search(r"\b(reviewed|approved)\b", cmd):
-        block("Den Spec-Status 'reviewed' setzt nur der Intent Owner, nicht per Shell.")
+        block("Freigaben setzt nicht der Spec-Status, sondern ein Mensch über die gemeinsame Freigabe.")
+    if writes_to(targets, "spec.md") and re.search(r"\bunlock\s*:", cmd):
+        block("Die Zeile 'unlock:' setzt nur ein Mensch (menschlicher Unlock der Spec).")
+    # Spec-Lock: freigegebene spec.md/plan.md auch per Shell nicht ändern
+    spec_prefix = re.escape(cfg["project"]["spec_dir"].rstrip("/"))
+    from state import spec_locked
+    for story, kind in set(re.findall(spec_prefix + r"/([^/\s'\"]+)/(spec|plan)\.md", targets)):
+        if writes_to(targets, f"{story}/{kind}.md") and spec_locked(story):
+            block(f"{kind}.md von {story} ist nach der gemeinsamen Freigabe gesperrt (nur menschlicher Unlock).")
 
     for pattern in cfg["guard"]["blocked_commands"]:
         if re.search(pattern, cmd):

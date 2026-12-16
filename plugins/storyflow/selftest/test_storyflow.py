@@ -125,40 +125,69 @@ def stage_code(repo):
     (repo / "app.py").write_text("x = 2\n", encoding="utf-8"); sh(["git", "add", "app.py"], repo)
 
 
-def test_standard_code_commit_needs_all_gates(repo):
+FULL_SPEC = ("---\nstory: {key}\ntitle: Test\nstatus: ready-for-review\nsize: S\nlabels: []\n{extra}---\n"
+             "## Ziel\nz\n## Akzeptanzkriterien\n| AC-ID | K |\n|---|---|\n| AC-X-01 | k |\n"
+             "## Betroffene Dateien\n- `app.py`\n{body}")
+
+
+def full_spec(repo, key="GO-1", extra="", body=""):
+    d = repo / "specs" / key; d.mkdir(parents=True, exist_ok=True)
+    (d / "spec.md").write_text(FULL_SPEC.format(key=key, extra=extra, body=body), encoding="utf-8")
+
+
+def plan(repo, key="GO-1", refactoring="keins"):
+    (repo / "specs" / key / "plan.md").write_text(
+        f"# Plan\n## Tasks\n| 1 | t | AC-X-01 |\n## Refactoring\n{refactoring}\n", encoding="utf-8")
+
+
+def prepare_for_approval(repo, mode="express", key="GO-1"):
+    """Alles, was die gemeinsame Freigabe braucht: Spec, Analyse, Plan (Standard: Plan-Review)."""
+    full_spec(repo, key)
+    run("state.py", "init", key, mode, repo=repo)
+    run("analysis.py", "complete", key, repo=repo)
+    plan(repo, key)
+    if mode == "standard":
+        run("state.py", "record", key, "plan-review", "--result", "ok", repo=repo)
+
+
+def test_standard_code_commit_needs_joint_approval_after_analysis_and_plan_review(repo):
     feature_branch(repo)
-    spec(repo)
+    full_spec(repo)
     run("state.py", "init", "GO-1", "standard", repo=repo)
     stage_code(repo)
-    assert bash('git commit -m "GO-1: x"', repo) == 2                 # keine Build-Freigabe
-    run("state.py", "approve", "GO-1", "build", "--by", "Franzi", repo=repo)
-    assert bash('git commit -m "GO-1: x"', repo) == 2                 # Spec nicht reviewed
-    spec(repo, status="reviewed")                                     # Intent Owner (Mensch)
-    assert bash('git commit -m "GO-1: x"', repo) == 2                 # Pflichtanalyse fehlt
+    assert bash('git commit -m "GO-1: x"', repo) == 2                 # keine Freigabe
+    assert run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo).returncode == 2  # Analyse fehlt
     run("analysis.py", "complete", "GO-1", repo=repo)
+    plan(repo)
+    r = run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo)
+    assert r.returncode == 2 and "Plan-Review" in r.stderr             # Standard: Plan-Review fehlt
+    run("state.py", "record", "GO-1", "plan-review", "--result", "ok", repo=repo)
+    assert run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo).returncode == 0
     assert bash('git commit -m "GO-1: x"', repo) == 0
 
 
-def test_express_code_commit_needs_build_approval_only(repo):
+def test_express_needs_analysis_and_joint_approval(repo):
     feature_branch(repo)
-    spec(repo, body="## Betroffene Dateien\n- `app.py`\n")
+    full_spec(repo)
     run("state.py", "init", "GO-1", "express", repo=repo)
+    plan(repo)
     stage_code(repo)
-    assert bash('git commit -m "GO-1: x"', repo) == 2
-    run("state.py", "approve", "GO-1", "build", "--by", "Franzi", repo=repo)
-    assert bash('git commit -m "GO-1: x"', repo) == 0                 # Analyse in Express übersprungen
-
-
-def test_open_critical_finding_blocks_even_after_approval(repo):
-    feature_branch(repo)
-    spec(repo, status="reviewed")
-    run("state.py", "init", "GO-1", "standard", repo=repo)
-    run("state.py", "approve", "GO-1", "build", "--by", "Franzi", repo=repo)
-    run("analysis.py", "add", "GO-1", "kritisch", "app.py:1", "falsche Schnittstelle", repo=repo)
+    r = run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo)
+    assert r.returncode == 2 and "Analyse" in r.stderr                 # Express ohne Analyse: keine Freigabe
     run("analysis.py", "complete", "GO-1", repo=repo)
+    assert run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo).returncode == 0
+    assert bash('git commit -m "GO-1: x"', repo) == 0
+
+
+def test_open_critical_finding_blocks_approval_and_commit(repo):
+    feature_branch(repo)
+    prepare_for_approval(repo, "standard")
+    run("analysis.py", "add", "GO-1", "kritisch", "app.py:1", "falsche Schnittstelle", repo=repo)
     stage_code(repo)
+    assert run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo).returncode == 2
     assert bash('git commit -m "GO-1: x"', repo) == 2
     run("analysis.py", "resolve", "GO-1", "A1", "--by", "analyst (Re-Analyse)", "--reason", "Plan angepasst", repo=repo)
+    assert run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo).returncode == 0
     assert bash('git commit -m "GO-1: x"', repo) == 0
 
 
@@ -170,14 +199,11 @@ def test_spec_only_commit_allowed_before_approval(repo):
     assert bash('git commit -m "GO-1: Spec"', repo) == 0
 
 
-def test_analysis_in_express_only_when_configured(repo):
-    spec(repo, body="## Betroffene Dateien\n- `app.py`\n- `neu.py` (neu)\n")
-    run("state.py", "init", "GO-1", "express", repo=repo)
-    assert run("analysis.py", "required", "GO-1", repo=repo).returncode == 1
-    with (repo / "storyflow.toml").open("a", encoding="utf-8") as fh:
-        fh.write("[analysis]\nrequired_in_express = true\n")
-    r = run("analysis.py", "required", "GO-1", repo=repo)
-    assert r.returncode == 0 and "app.py" in r.stdout
+def test_analysis_required_in_both_modes(repo):
+    for mode in ("express", "standard"):
+        spec(repo)
+        run("state.py", "init", "GO-1", mode, repo=repo)
+        assert run("analysis.py", "required", "GO-1", repo=repo).returncode == 0
 
 
 def test_approve_needs_name_and_run(repo):
@@ -189,7 +215,7 @@ def test_approve_needs_name_and_run(repo):
     assert data["approvals"]["acceptance"]["by"] == "Intent Owner"
 
 
-def test_reviewed_spec_is_read_only_for_claude(repo):
+def test_legacy_reviewed_spec_without_run_is_read_only_for_claude(repo):
     spec(repo, status="reviewed")
     r = hook("guard_write.py", {"tool_input": {"file_path": str(repo / "specs/GO-1/spec.md"),
              "old_string": "size: S", "new_string": "size: M"}}, repo)
@@ -201,12 +227,11 @@ def test_reviewed_spec_is_read_only_for_claude(repo):
 
 
 def test_gate_reports_missing_approval(repo):
-    spec(repo, body="## Akzeptanzkriterien\n| AC-ID | K |\n|---|---|\n| AC-X-01 | k |\n")
-    run("state.py", "init", "GO-1", "express", repo=repo)
+    prepare_for_approval(repo)
     run("gate.py", "GO-1", repo=repo)
     ev = json.loads((repo / "specs" / "GO-1" / "evidence.json").read_text(encoding="utf-8"))
     assert {r["check"]: r["passed"] for r in ev["results"]}["freigaben-analyse"] is False
-    run("state.py", "approve", "GO-1", "build", "--by", "Franzi", repo=repo)
+    run("state.py", "approve", "GO-1", "plan", "--by", "Franzi", repo=repo)
     run("gate.py", "GO-1", repo=repo)
     ev = json.loads((repo / "specs" / "GO-1" / "evidence.json").read_text(encoding="utf-8"))
     assert {r["check"]: r["passed"] for r in ev["results"]}["freigaben-analyse"] is True
@@ -341,8 +366,8 @@ def test_risk_personal_data_alone_stays_express(repo):
     assert risk(repo, spec_text(pd="x"))["mode"] == "express"
 
 
-def test_risk_size_l_forces_standard(repo):
-    assert risk(repo, spec_text(size="L"))["mode"] == "standard"
+def test_risk_size_l_goes_back_to_splitting(repo):
+    assert risk(repo, spec_text(size="L"))["mode"] == "split"
 
 
 def test_risk_keywords_only_in_goal_and_criteria(repo):
@@ -380,6 +405,6 @@ def test_fail_closed_on_broken_config(repo):
 def test_passthrough_exit_code_for_skills(repo):
     # state.py fix-attempt meldet Exit 3 beim Limit; der Launcher darf das nicht verändern
     env = {"CLAUDE_PROJECT_DIR": str(repo)}
-    codes = [sh(["bash", str(PYSH), str(SCRIPTS / "state.py"), "fix-attempt", "GO-1"], repo, env=env).returncode
+    codes = [sh(["bash", str(PYSH), str(SCRIPTS / "state.py"), "fix-attempt", "GO-1", "--cause", "R1"], repo, env=env).returncode
              for _ in range(4)]
     assert codes == [0, 0, 0, 3]

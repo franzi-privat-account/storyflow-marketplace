@@ -4,10 +4,11 @@
 Geblockt wird, wenn Claude
 - eine Datei aus guard.protected_paths ändert,
 - Inhalte schreibt, die wie ein Secret aussehen,
-- in einer Spec den Status 'reviewed' setzt. Diese Freigabe ist dem Intent Owner
-  vorbehalten (Spec-Runde), siehe Constitution.
-- eine Spec ändert, die schon 'reviewed' ist. Gebaut wird, was der Intent Owner geprüft
-  hat. Für Änderungen setzt ein Mensch den Status zurück auf 'ready-for-review'.
+- in einer Spec den Status 'reviewed'/'approved' setzt (Freigaben laufen über state.py und
+  den Menschen, nicht über den Spec-Status),
+- spec.md oder plan.md einer Story ändert, deren gemeinsame Freigabe gültig ist (Spec-Lock),
+- die Zeile `unlock:` im Frontmatter einer Spec setzt oder ändert. Entsperren darf nur ein
+  Mensch; danach ist die Freigabe ungültig und es wird neu freigegeben (state.py).
 """
 from __future__ import annotations
 
@@ -56,22 +57,34 @@ def main() -> None:
         if fnmatch.fnmatch(rel, pattern):
             block(f"'{rel}' ist geschützt (guard.protected_paths). Änderung nur durch Menschen oder eigene Infra-Story.")
 
-    if re.search(r"(^|/)(analysis|state|evidence)\.json$", rel):
-        block(f"'{rel}' wird nur über die Storyflow-Skripte geändert (analysis.py, state.py, gate.py).")
+    if re.search(r"(^|/)(analysis|state|evidence|reviews)\.json$", rel):
+        block(f"'{rel}' wird nur über die Storyflow-Skripte geändert (analysis.py, state.py, review.py, gate.py).")
 
     hits = find_secrets(new_text)
     if hits:
         block(f"Inhalt sieht nach Secret aus ({', '.join(sorted(set(hits)))}). Secrets gehören in den Key Vault bzw. die Umgebung.")
 
-    if re.search(r"(^|/)spec\.md$", rel):
-        if re.search(r"^status:\s*(reviewed|approved)\b", new_text, re.MULTILINE):
-            block("Den Spec-Status 'reviewed' setzt nur der Intent Owner. Setze 'status: ready-for-review' "
-                  "und bitte um Freigabe in der Spec-Runde.")
-        target = target_path
-        if target.is_file() and re.search(r"^status:\s*(reviewed|approved)\b",
-                                          target.read_text(encoding="utf-8", errors="ignore"), re.MULTILINE):
-            block("Diese Spec ist freigegeben ('reviewed'). Änderungen nur, wenn ein Mensch den Status "
-                  "zurück auf 'ready-for-review' setzt und der Intent Owner neu freigibt.")
+    m_story = re.search(r"(?:^|/)([^/]+)/(spec|plan)\.md$", rel)
+    if m_story:
+        story, kind = m_story.group(1), m_story.group(2)
+        current = target_path.read_text(encoding="utf-8", errors="ignore") if target_path.is_file() else ""
+        if kind == "spec":
+            if re.search(r"^status:\s*(reviewed|approved)\b", new_text, re.MULTILINE):
+                block("Freigaben setzt nicht der Spec-Status, sondern ein Mensch über die gemeinsame "
+                      "Freigabe (state.py approve <KEY> plan nach seinem ausdrücklichen Ja).")
+            from state import frontmatter_value
+            cur_unlock = frontmatter_value(current, "unlock")
+            for val in re.findall(r"^unlock:[ \t]*(.*)$", new_text, re.MULTILINE):
+                if re.sub(r"\s+#.*$", "", val).strip() != cur_unlock:
+                    block("Die Zeile 'unlock:' setzt nur ein Mensch (menschlicher Unlock der Spec).")
+            if (re.search(r"^status:\s*(reviewed|approved)\b", current, re.MULTILINE)
+                    and not (target_path.parent / "state.json").exists()):
+                block("Diese Spec ist freigegeben ('reviewed'). Änderungen nur nach menschlichem Unlock.")
+        from state import spec_locked
+        if spec_locked(story):
+            block(f"{kind}.md von {story} ist nach der gemeinsamen Freigabe gesperrt. Änderungen nur, wenn "
+                  "ein Mensch die Spec entsperrt (Zeile 'unlock: <Name> <Datum>' im Frontmatter); danach "
+                  "wird erneut gemeinsam freigegeben.")
 
     sys.exit(0)
 
