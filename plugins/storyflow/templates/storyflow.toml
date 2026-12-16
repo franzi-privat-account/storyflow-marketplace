@@ -1,0 +1,58 @@
+# Storyflow – Projekt-Konfiguration (liegt im Projekt-Repo)
+
+[project]
+key = "PROJ"            # Jira-Projektschlüssel
+spec_dir = "specs"
+
+[sources]
+jira_project = "PROJ"
+confluence_space = ""
+decision_hub_page = ""  # Seite mit offenen Entscheidungen (Titel, nur zur Anzeige)
+decision_hub_page_id = ""  # Confluence-Seiten-ID des Entscheidungs-Hubs (wird gelesen)
+test_catalog = ""       # Pfad oder Link zum Testkatalog mit den AC-IDs
+
+[branching]
+protected = ["main"]
+pattern = "feature/{key}-{slug}"
+
+[tests]
+command = ""            # z. B. "pytest -q"
+lint_command = ""       # z. B. "ruff check ."
+# Standard-Feature-Test: fester Integrations-/End-to-End-Lauf, der bei JEDER Story läuft
+feature_test_command = ""      # z. B. "pytest -q tests/feature"
+feature_test_required = false  # true = Gate rot, solange kein Feature-Test konfiguriert ist
+test_name_must_contain_ac_id = true
+
+[ac_ids]
+pattern = 'AC-(?:[A-Z0-9]+-)*[0-9]+'   # endet auf Ziffern, z. B. AC-S2-014
+
+[risk]
+# Express ist der Normalfall. Standard bei großen Stories oder regulierten Bereichen.
+standard_sizes = ["L", "XL"]
+# Angekreuzte Punkte unter "Datenschutz und Sicherheit", die als reguliert gelten ("*" = alle).
+# Personenbezogene Daten und Kundendokumente lösen in beiden Modi die Datenschutzprüfung aus.
+standard_checks = ["Authentifizierung oder Rechte", "Secrets oder Konfiguration", "Infrastruktur oder Deployment"]
+standard_paths = []     # Glob-Muster, z. B. "src/auth/**"
+standard_keywords = []  # gesucht nur in "Ziel" und "Akzeptanzkriterien"
+always_standard_labels = []
+
+[analysis]
+required_in_express = false   # true = Analyse auch im Express-Modus, sobald Bestandscode betroffen ist
+
+[fix]
+max_attempts = 3
+
+[guard]
+protected_paths = []    # Dateien, die Claude nie ändern darf
+blocked_commands = []   # Regex auf Bash-Befehle
+
+[jira]
+write_enabled = false   # false = Probebetrieb: Claude zeigt nur, was es in Jira schreiben würde
+status_in_progress = "In Progress"
+status_in_review = "In Review"   # "" lassen, wenn der Status im Jira-Workflow nicht existiert
+status_done = "Done"            # nach dem Merge; "" lassen, wenn Claude ihn nicht setzen soll
+                                 # (dann nur Kommentar). Prüfen: Übergänge eines Issues ansehen.
+
+[github]
+create_issue = false      # true = zusätzlich ein GitHub-Issue pro Story anlegen
+draft_pr_on_start = true  # Draft-PR bei /storyflow:start (nach der Build-Freigabe)

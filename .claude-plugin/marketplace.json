@@ -1,0 +1,17 @@
+{
+  "name": "team-tools",
+  "owner": {
+    "name": "Capgemini Team (Entwurf)"
+  },
+  "metadata": {
+    "description": "Interne Claude-Code-Plugins des Teams (Testversion)."
+  },
+  "plugins": [
+    {
+      "name": "storyflow",
+      "source": "./plugins/storyflow",
+      "description": "Spec-first Pipeline von der User Story bis zum geprüften Pull Request.",
+      "version": "0.2.9"
+    }
+  ]
+}

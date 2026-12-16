@@ -1,0 +1,11 @@
+{
+  "name": "storyflow",
+  "displayName": "Storyflow – User Story to PR",
+  "version": "0.2.9",
+  "description": "Spec-first Pipeline von der User Story bis zum geprüften Pull Request: require, plan, analyze, build (TDD), verify (unabhängig), fix (begrenzt), ship. Projektregeln kommen aus dem Projekt-Repo.",
+  "author": {
+    "name": "Capgemini Team (Entwurf)"
+  },
+  "license": "UNLICENSED",
+  "keywords": ["sdlc", "tdd", "spec-first", "jira", "quality-gates"]
+}
