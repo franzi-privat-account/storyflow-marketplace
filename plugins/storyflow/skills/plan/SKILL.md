@@ -1,5 +1,5 @@
 ---
-description: Erstellt aus der Spec den technischen Plan mit Tasks und Testplan. Im Standard-Modus mit unabhängigem Plan-Review.
+description: Erstellt aus der Spec einen kompakten Plan mit Tasks, Testplan und ggf. Refactoring. Im Standard-Modus mit unabhängigem Plan-Review.
 argument-hint: <STORY-KEY>
 disable-model-invocation: true
 ---
@@ -8,19 +8,24 @@ disable-model-invocation: true
 
 Story: `$ARGUMENTS`
 
-Voraussetzung: `specs/<KEY>/spec.md` existiert. Im Standard-Modus (`state.json`) muss sie
-`status: reviewed` haben. Sonst halte an.
+Voraussetzung: `specs/<KEY>/spec.md` existiert, Form geprüft, keine offenen `[blocker]`.
 
 1. Übergib dem Subagent `storyflow:planner` die Spec, die Constitution und die Patterns.
-   Er schreibt `specs/<KEY>/plan.md` nach `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
-   - Lösungsansatz in wenigen Sätzen, mit Bezug auf die genutzten Patterns
-   - Tasks, jeder in unter 2 Stunden machbar, mit den AC-IDs, die er abdeckt
-   - Testplan: pro AC-ID mindestens ein Testname, der die ID enthält
-   - Risiken und Annahmen
-2. **Nur Standard:** Übergib Spec und Plan an `storyflow:plan-reviewer`. Er sieht den
+   Er schreibt einen **kompakten** `specs/<KEY>/plan.md` nach `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
+   betroffene Komponenten, Tasks (je unter 2 Stunden, mit AC-IDs, Abhängigkeiten, "Tests zuerst"),
+   Testplan (pro AC-ID mindestens ein Testname mit der ID), Risiken. Keine Architekturprosa,
+   zusätzliche Details nur, wenn die Story sie braucht.
+2. **Refactoring** (P0-08): Nur, was für die Story nötig ist, und nur im Abschnitt
+   "Refactoring" des Plans, je Punkt mit Grund und den betroffenen älteren AC-IDs und Tests.
+   Ist der Umfang unklar, plane die volle Regression (alle Test-Suiten). Steht dort etwas
+   anderes als "keins", braucht es bei der gemeinsamen Freigabe eine **eigene** Zustimmung;
+   ohne sie blockiert ein Hook jeden Code-Commit.
+3. **Nur Standard:** Übergib Spec und Plan an `storyflow:plan-reviewer`. Er sieht den
    Denkweg des Planers nicht. Arbeite seine Befunde ein oder begründe im Plan unter
-   "Plan-Review", warum nicht.
-3. Prüfe selbst: Ist jede AC-ID durch mindestens einen Task und einen Test abgedeckt?
-4. Kein eigenes Gate: Der Mensch bestätigt den Plan gesammelt beim Gate "Build freigeben"
-   (siehe `/storyflow:next`). Im Standard-Modus folgt vorher `/storyflow:analyze`.
-   Wird diese Phase einzeln aufgerufen, zeige am Ende Tasks und offene Annahmen.
+   "Plan-Review", warum nicht. Danach protokollieren:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/state.py" record <KEY> plan-review --result "<n> Befunde, eingearbeitet"
+   ```
+4. Prüfe selbst: Ist jede AC-ID durch mindestens einen Task und einen Test abgedeckt?
+5. Kein eigenes Gate. Danach folgt `/storyflow:analyze` (beide Modi), dann die gemeinsame
+   Freigabe (`/storyflow:next`, Phase 6).

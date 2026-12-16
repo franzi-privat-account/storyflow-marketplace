@@ -21,15 +21,19 @@ Lösungsmuster stehen nicht hier, sondern im Patterns-Skill.
 ## Definition of Ready
 - Akzeptanzkriterien testbar, AC-IDs vergeben
 - Blocker erledigt, keine offene Entscheidung betroffen
-- Größe S oder M
-- Standard-Modus: Spec vom Intent Owner freigegeben (`status: reviewed`)
+- Größe S oder M (L/XL wird geschnitten, nicht umgesetzt)
+- Keine offenen `[blocker]`-Fragen in der Spec
+- Beide Modi: eine gemeinsame Freigabe von Spec, Code-Analyse und Plan durch einen Menschen;
+  Refactoring nur mit eigener Zustimmung
 
 ## Definition of Done
-- Gate grün (Tests, Lint, AC-IDs, Freigaben, Secret-Scan)
-- Unabhängiges Test-Review (Standard: plus Code-Review) ohne offene blocker/major
+- Gate grün auf dem aktuellen Stand: komplette Unit-Testsuite, Pflichtprüfungen laut `[gate]`
+  (PASS; NOT_CONFIGURED bei Pflicht = rot), AC-IDs, Freigaben, Secret-Scan
+- Unabhängiges Test- und Code-Review in beiden Modi; keine offenen kritischen Befunde, hohe nur
+  behoben oder von einem Menschen begründet akzeptiert (nie Security/Compliance/Datenschutz)
 - PR mit Nachweisen, Jira aktualisiert, Abnahme durch den Intent Owner
 - <projektspezifisch, z. B. Monitoring, Doku>
 
 ## Wann Standard statt Express
-Express ist der Normalfall. Standard bei großen oder regulierten Stories, siehe `[risk]`
-in `storyflow.toml`.
+Express ist der Normalfall. Standard bei regulierten Stories, siehe `[risk]` in
+`storyflow.toml`. Gleiche Mindestqualität in beiden Modi; Standard prüft tiefer.

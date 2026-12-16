@@ -1,4 +1,4 @@
-# Storyflow 0.2.9 – Team-Paket (Testversion)
+# Storyflow 0.3.0 – Team-Paket (Testversion)
 
 Storyflow führt eine User Story in Claude Code vom Ticket bis zum geprüften Pull Request:
 Spec → Plan → Build (Test zuerst) → unabhängige Prüfung → PR. Menschen geben den Build frei,
@@ -34,7 +34,7 @@ Der App-Code ist nicht enthalten; ihr arbeitet in eurem eigenen GoÄ-Repo.
    claude plugin install storyflow@team-tools
    claude plugin list
    ```
-   Erwartet: `storyflow@team-tools`, Version 0.2.9, Status enabled.
+   Erwartet: `storyflow@team-tools`, Version 0.3.0, Status enabled.
 
 Ohne Installation, nur zum Ausprobieren:
 `claude --plugin-dir C:\tools\storyflow-marketplace\plugins\storyflow`
@@ -87,30 +87,56 @@ kann Bearbeiter und Verlinkungen nicht prüfen.
 Child Work Items, z. B. `GO-26` unter dem Epic `GO-4`, nicht `GO-4` selbst. Gibst du ein Epic an,
 hält Storyflow an: mit Jira-Verbindung zeigt es die Child Work Items zur Auswahl, ohne Verbindung
 fragt es einmal nach.
-Claude hält an jedem Gate an (Build freigeben, Spec-Freigabe im Standard-Modus, Abnahme) und
-mergt nie selbst.
+### Ablauf (beide Modi gleich, Standard prüft tiefer)
+1. **Spec** aus dem Ticket. Bei Unklarheiten Fragerunden mit höchstens 5 Fragen; solange eine
+   Blocker-Frage offen ist, geht es nicht weiter. L/XL-Stories werden geschnitten, nicht gebaut.
+2. **Plan** (kompakt) und **Code-Analyse**, im Standard-Modus zusätzlich ein unabhängiges Plan-Review.
+3. **Gemeinsame Freigabe:** Claude zeigt Spec, Analyse und Plan zusammen und fragt einmal
+   „Freigeben?“. Kündigt der Plan Refactoring an, wird das getrennt gefragt.
+4. **Build** test-first, danach die komplette Testsuite.
+5. **Test- und Code-Review** durch unabhängige Agenten, dann das **Gate**.
+6. **PR „Ready for Review“** – mergen macht immer ein Mensch.
+
+**Spec oder Plan nach der Freigabe ändern:** Beide sind dann gesperrt. Du trägst selbst oben in
+`specs/<KEY>/spec.md` eine Zeile `unlock: <Name> <Datum>` ein (bei einem weiteren Mal den Wert
+ändern). Damit verfällt die Freigabe, Claude passt an und fragt erneut. Claude darf diese Zeile
+nie selbst schreiben.
+
+**Hohe Review-Befunde** blockieren, bis sie behoben sind oder du sie im Chat mit Begründung
+akzeptierst. Kritische Befunde und alles zu Security, Compliance und Datenschutz lassen sich
+nicht akzeptieren.
 
 ## Wichtige Regeln (setzen Hooks durch)
 
-- Kein Commit/Push auf `main`, kein Force-Push, keine Secrets in Dateien.
-- Kein Code-Commit ohne Build-Freigabe; im Standard-Modus nur mit freigegebener Spec.
+- Kein Commit/Push auf `main`, kein Force-Push, kein Merge durch Claude, keine Secrets in Dateien.
+- Kein Code-Commit ohne gültige gemeinsame Freigabe; Refactoring nur mit eigener Zustimmung.
+- Höchstens 3 Fix-Versuche je Ursache und 5 Ursachen pro Story, dann entscheidet ein Mensch.
 - **Branch wechseln und committen/pushen immer als getrennte Befehle.**
 - `CLAUDE.md`, `storyflow.toml` und Workflows ändert nur ein Mensch.
 
 ## Bekannte Grenzen dieser Version
 
-- Lint ist nicht eingerichtet (`lint_command = ""`); das Gate kann "Lint grün" noch nicht prüfen.
-- Kein Standard-Feature-Test (`feature_test_command = ""`).
+- Lint ist nicht eingerichtet: Das Gate meldet `NOT_CONFIGURED`, blockiert aber nicht, weil Lint in
+  `[gate] optional` steht. Sobald ein Linter da ist: `lint_command` setzen, "lint" nach `required`.
+- Kein Standard-Feature-Test (`feature_test_command = ""`), ebenfalls optional.
 - Jira im Probebetrieb; den Status "In Review" gibt es im Projekt GO nicht.
 - In Cloud-Sitzungen (Claude im Browser) kann Claude Branches nicht löschen; das macht ihr über
   "Delete branch" im PR.
+
+## GitHub Branch Protection (empfohlen, macht ein Admin)
+Im GoÄ-Repo unter **Settings → Branches → Add rule** für `main`:
+- „Require a pull request before merging“ mit mindestens 1 Approval
+- „Dismiss stale pull request approvals when new commits are pushed“
+- „Require status checks to pass“ (Storyflow-Gate, sobald Stufe 4 eingerichtet ist)
+- „Do not allow bypassing the above settings“
+Erst damit ist „Claude mergt nie“ auch technisch verbindlich.
 
 ## Stufe 4 (später): CI und zentraler Marketplace
 
 1. `storyflow-marketplace` als GitHub-Repo der Team-Organisation anlegen.
 2. In `.claude/settings.json` den Inhalt von `settings.stage4.example.json` übernehmen,
    `<TEAM-ORG>` ersetzen. Dann lädt Claude Code das Plugin automatisch für alle.
-3. `storyflow-gates.yml` einspielen, auf Tag `v0.2.9` zeigen lassen, Secret
+3. `storyflow-gates.yml` einspielen, auf Tag `v0.3.0` zeigen lassen, Secret
    `STORYFLOW_READ_TOKEN` anlegen.
 
 Änderungen dieser Version: siehe `storyflow-marketplace/plugins/storyflow/README.md`.

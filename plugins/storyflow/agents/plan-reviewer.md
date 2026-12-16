@@ -14,4 +14,14 @@ Prüfe `specs/<KEY>/plan.md` gegen `spec.md`, `CLAUDE.md` und die Patterns:
   Abhängigkeiten)?
 - Sind Tasks zu groß oder voneinander abhängig, ohne dass das erkennbar ist?
 
-Antworte mit einer Liste: `blocker | major | minor`, Befund, Vorschlag. Keine Lobrede.
+- Ist der Plan kompakt? Unnötige Architekturprosa streichen lassen.
+- Ist angekündigtes Refactoring wirklich für die Story nötig und sind betroffene ältere
+  AC-IDs/Tests genannt?
+
+Antworte mit einer Liste: Schwere, Befund, Vorschlag. Keine Lobrede.
+
+Schwere einheitlich `kritisch | hoch | niedrig`, dazu eine Kategorie
+`security | compliance | datenschutz | refactoring | sonstiges`:
+- **kritisch:** falsch, unsicher, Datenschutzverstoß oder bricht Bestehendes – blockiert immer
+- **hoch:** funktioniert, aber mit erkennbarem Risiko – blockiert, bis behoben oder begründet akzeptiert
+- **niedrig:** Hinweis, Verbesserung

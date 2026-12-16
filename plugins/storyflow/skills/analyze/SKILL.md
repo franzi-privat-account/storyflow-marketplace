@@ -1,5 +1,5 @@
 ---
-description: Prüft einen Plan gegen den echten Code und bewertet Lücken nach Schwere. Kritische Befunde blockieren den Build hart. Pflicht im Standard-Modus, im Express-Modus übersprungen (außer laut Konfiguration).
+description: Prüft einen Plan gegen den echten Code (Wiederverwendung, Abhängigkeiten, Konventionen, Regressionsumfang, Wartbarkeit) und bewertet Lücken nach Schwere. Pflicht in beiden Modi; kritische Befunde blockieren hart.
 argument-hint: <STORY-KEY>
 disable-model-invocation: true
 ---
@@ -8,23 +8,23 @@ disable-model-invocation: true
 
 Story: `$ARGUMENTS`
 
-## 0. Pflicht oder nicht
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/analysis.py" required <KEY>
-```
-Das Skript entscheidet: Pflicht im Standard-Modus. Im Express-Modus wird die Analyse
-übersprungen, außer `[analysis] required_in_express = true` und die Spec
-nennt eine Datei, die es schon gibt. Exit 1 (nicht Pflicht): diese Phase überspringen.
-Du darfst eine Pflichtanalyse nicht überspringen. Ohne sie blockiert ein Hook jeden
-Code-Commit.
+## 0. Immer Pflicht
+Die Code-Analyse läuft in **beiden Modi** (Express kompakt, Standard vertieft). Ohne
+abgeschlossene Analyse ist keine gemeinsame Freigabe möglich (`state.py can-approve`).
 
 ## 1. Analyse
 Übergib Spec und Plan an den Subagent `storyflow:analyst`. Er liest den Code und darf
-Tests ausführen, ändert aber nichts. Er prüft:
+Tests ausführen, ändert aber nichts. Im Express-Modus mit dem Auftrag "kompakt" (nur die
+Punkte, die Risiko haben), im Standard-Modus vollständig. Er prüft:
 - Stimmen die angenommenen Dateien, Schnittstellen und Datenflüsse?
 - Welche bestehenden Tests sind betroffen, welche Regressionen drohen?
 - Widerspricht der Plan einer Regel der Constitution oder einem Pattern?
 - Gibt es bekannte Schwächen im betroffenen Code, die die Story verschärft?
+- **Wiederverwendung:** Gibt es schon Code, der das kann? Doppelte Business-Logik ist ein Befund.
+- **Abhängigkeiten und Konventionen:** neue Pakete, Modulgrenzen, Architekturregeln.
+- **Regressionsumfang:** welche bestehenden Tests, Integrations- oder Feature-Tests betroffen
+  sind; bei Refactoring die älteren AC-IDs. Unklar → volle Regression empfehlen.
+- **Wartbarkeit:** Duplikation, Komplexität, Testbarkeit (keine starren Zeilenlimits).
 
 Schwere:
 - **kritisch:** Mit diesem Plan wird die Story falsch, unsicher oder bricht Bestehendes
@@ -38,8 +38,8 @@ Jeden Befund über das Skript eintragen, nicht von Hand:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/analysis.py" add <KEY> kritisch "src/x.py:42" "Befund" "Vorschlag"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/analysis.py" complete <KEY>
 ```
-`complete` auch dann, wenn es keine Befunde gibt. Die Analyse läuft vor dem Gate
-"Build freigeben", also noch ohne Branch: `/storyflow:start` committet `analysis.json`
+`complete` auch dann, wenn es keine Befunde gibt. Die Analyse läuft vor der gemeinsamen
+Freigabe, also noch ohne Branch: `/storyflow:start` committet `analysis.json`
 zusammen mit Spec und Plan. Läuft sie ausnahmsweise auf einem bestehenden Feature-Branch
 (fortgesetzter Lauf), committe `specs/<KEY>/` direkt und pushe.
 
@@ -54,7 +54,7 @@ zusammen mit Spec und Plan. Läuft sie ausnahmsweise auf einem bestehenden Featu
 - **hoch:** in den Plan aufnehmen, dann auflösen.
 - **niedrig:** stehen lassen, sie erscheinen im PR.
 
-Die Befundtabelle gehört zum Gate "Build freigeben" (`/storyflow:next`):
+Die Befundtabelle gehört zur gemeinsamen Freigabe (`/storyflow:next`, Phase 6):
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/analysis.py" show <KEY>
 ```

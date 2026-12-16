@@ -16,6 +16,19 @@ Prüfe den Diff gegen Spec, `CLAUDE.md` und Patterns:
 - Datenschutz: Werden Dokumentinhalte oder personenbezogene Daten geloggt, gespeichert
   oder an nicht freigegebene Dienste gesendet? (Checkliste in `CLAUDE.md`)
 - Passt der Code zu den Patterns? Unnötige Abhängigkeiten?
+- **Wartbarkeit:** Duplikation (insbesondere doppelte Business-Logik), Modulgrenzen,
+  Komplexität, Wiederverwendung, Testbarkeit. Keine starren Zeilenlimits.
+- **Refactoring:** Steht eine Umstrukturierung im Diff, die nicht im Plan-Abschnitt
+  "Refactoring" steht oder nicht freigegeben ist (`state.json` → `approvals.refactoring`)?
+  Dann Befund `kritisch`, Kategorie `refactoring`.
 
-Führe die Tests einmal frisch aus. Liefere Befunde: `blocker | major | minor`,
-Datei:Zeile, Befund, Vorschlag.
+Umfang: Im Express-Modus **kompakt** (Schwerpunkt auf Risiken, Sicherheit, Datenschutz),
+im Standard-Modus **vertieft** (alle Punkte gründlich).
+
+Führe die Tests einmal frisch aus. Liefere Befunde mit Datei:Zeile, Befund, Vorschlag.
+
+Schwere einheitlich `kritisch | hoch | niedrig`, dazu eine Kategorie
+`security | compliance | datenschutz | refactoring | sonstiges`:
+- **kritisch:** falsch, unsicher, Datenschutzverstoß oder bricht Bestehendes – blockiert immer
+- **hoch:** funktioniert, aber mit erkennbarem Risiko – blockiert, bis behoben oder begründet akzeptiert
+- **niedrig:** Hinweis, Verbesserung

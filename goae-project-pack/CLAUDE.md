@@ -29,9 +29,10 @@ Tests starten mit `python -m pytest -q`. Details im Skill `goae-patterns`.
 - LLM-Aufrufe nur über den konfigurierbaren Modell-Client und freigegebene Endpunkte.
 - Uploads: Dateityp und Größe begrenzen (Limit in der Konfiguration, nicht im Code).
 - Speicherung nur unter `/data` (Azure Files) gemäß Plattformvorgaben.
-- Express ist der Normalfall. Große Stories und regulierte Bereiche (Rechte, Secrets,
-  Infrastruktur, SSO, Label `stage-3`/`datenschutz`, siehe `storyflow.toml`) laufen im
-  Standard-Modus. Personenbezogene Daten oder Kundendokumente lösen in beiden Modi die
+- Express ist der Normalfall. Regulierte Bereiche (Rechte, Secrets, Infrastruktur, SSO,
+  Label `stage-3`/`datenschutz`, siehe `storyflow.toml`) laufen im Standard-Modus. Beide Modi
+  haben dieselbe Mindestqualität, Standard prüft tiefer. Große Stories (L/XL) werden
+  geschnitten, nicht umgesetzt. Personenbezogene Daten oder Kundendokumente lösen in beiden Modi die
   Datenschutz-Checkliste aus. Das ersetzt nicht die Einbindung von Datenschutzbeauftragtem
   und IT Security.
 
@@ -51,11 +52,16 @@ Tests starten mit `python -m pytest -q`. Details im Skill `goae-patterns`.
 - Akzeptanzkriterien testbar, AC-IDs vergeben
 - Blocks-Links erledigt, Lieferwelle passt, keine offene Entscheidung betroffen
 - Größe S oder M
-- Standard-Modus: Spec vom Intent Owner in der Spec-Runde freigegeben (`status: reviewed`)
+- Keine offenen `[blocker]`-Fragen in der Spec (Fragerunden mit höchstens 5 Fragen)
+- Beide Modi: Spec, Code-Analyse und Plan in **einer gemeinsamen Freigabe** von einem Menschen
+  bestätigt; Refactoring nur mit eigener Zustimmung. Danach sind Spec und Plan gesperrt;
+  entsperren nur ein Mensch über `unlock: <Name> <Datum>` in der Spec (Freigabe verfällt).
 
 ## Definition of Done
-- Gate grün: Tests, Lint, AC-IDs, Freigaben, Secret-Scan
-- Unabhängiges Test-Review (Standard: plus Code-Review) ohne offene blocker/major,
+- Gate grün auf dem aktuellen Stand: komplette Unit-Testsuite, AC-IDs, Freigaben, Secret-Scan,
+  Reviews; Lint und Feature-Test, sobald in `[gate] required` (bis dahin NOT_CONFIGURED, optional)
+- Unabhängiges Test- und Code-Review in beiden Modi: keine offenen kritischen Befunde, hohe
+  behoben oder vom Intent Owner begründet akzeptiert (nie Security/Compliance/Datenschutz),
   Datenschutz-Checkliste wenn betroffen
 - PR mit Nachweisen und PR-Link im Issue. Jira: Kommentar mit PR-Link (den Status
   "In Review" gibt es im Projekt GO nicht; siehe `storyflow.toml`)

@@ -1,5 +1,5 @@
 ---
-description: Startet die Umsetzung einer Story in GitHub und Jira, nachdem der Build freigegeben ist. Legt den Feature-Branch an, committet Spec und Plan, öffnet einen Draft-PR und setzt das Ticket auf In Progress. Optional auch ein GitHub-Issue.
+description: Startet die Umsetzung einer Story in GitHub und Jira, nach der gemeinsamen Freigabe von Spec, Analyse und Plan. Legt den Feature-Branch an, committet Spec und Plan, öffnet einen Draft-PR und setzt das Ticket auf In Progress. Optional auch ein GitHub-Issue.
 argument-hint: <STORY-KEY>
 disable-model-invocation: true
 ---
@@ -8,8 +8,8 @@ disable-model-invocation: true
 
 Story: `$ARGUMENTS`
 
-Voraussetzung: Der Build ist freigegeben (`state.json` enthält `approvals.build`).
-Sonst halte an und verweise auf das Gate "Build freigeben" in `/storyflow:next`.
+Voraussetzung: Die gemeinsame Freigabe ist gültig (`state.py can-build <KEY>` Exit 0).
+Sonst halte an und verweise auf die gemeinsame Freigabe in `/storyflow:next`, Phase 6.
 Branch und Jira-Status entstehen erst jetzt, damit nichts angelegt wird, das nach
 Änderungen an Spec oder Plan wieder verworfen werden müsste.
 
@@ -51,7 +51,7 @@ fehlen Freigaben, Analyse und Zustand in CI und für Kollegen.
 gh pr create --draft --title "<KEY>: <Titel>" --body-file <tmp-datei>
 ```
 Inhalt: Link zum Jira-Issue, Ziel, Tabelle der AC-IDs, Modus (Express/Standard), wer den
-Build freigegeben hat. Merke dir die PR-Nummer in `specs/<KEY>/run.md`.
+Spec, Analyse und Plan gemeinsam freigegeben hat. Merke dir die PR-Nummer in `specs/<KEY>/run.md`.
 
 ## 4. GitHub-Issue (nur wenn `github.create_issue = true`)
 - Erst prüfen, ob es schon eins gibt (Lauf fortgesetzt):

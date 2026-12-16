@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Risk-Router: entscheidet Express oder Standard – deterministisch, nachvollziehbar.
+"""Risk-Router: entscheidet Express, Standard oder "schneiden" – deterministisch, nachvollziehbar.
 
 Aufruf: risk.py <STORY-KEY>
-Gibt JSON aus: {"mode": "express|standard", "reasons": [...]}.
+Gibt JSON aus: {"mode": "express|standard|split", "reasons": [...]}.
+Exit 0 bei express/standard, Exit 3 bei split (Story wird nicht umgesetzt, sondern geschnitten).
 
-Express ist der Normalfall. Standard gilt, wenn die Story groß ist
-("epic-sized") oder einen regulierten Bereich berührt. Was reguliert ist, legt das
-Projekt in storyflow.toml [risk] fest:
-- standard_sizes:          Größen aus dem Spec-Frontmatter (Standard: L, XL)
-- standard_checks:         angekreuzte Punkte unter "Datenschutz und Sicherheit" ("*" = alle)
-- standard_paths:          Glob-Muster für Dateien unter "Betroffene Dateien"
-- standard_keywords:       Stichwörter, gesucht nur in "Ziel" und "Akzeptanzkriterien"
-- always_standard_labels:  Jira-Labels (ohne Groß/Klein)
-Personenbezogene Daten allein machen keinen Standard-Lauf: Die Datenschutzprüfung läuft
-in beiden Modi (siehe /storyflow:verify).
+Zwei Stufen:
+1. Claude beschreibt die Risiken semantisch in der Spec, Abschnitt "## Risikomerkmale"
+   (Checkliste aus der Vorlage, ehrlich ankreuzen, Begründung je Punkt in einem Halbsatz).
+2. Dieses Skript entscheidet reproduzierbar aus der Spec und storyflow.toml [risk]:
+   - split_sizes:             Größen, die nicht umgesetzt, sondern geschnitten werden (L, XL)
+   - standard_features:       angekreuzte Risikomerkmale, die Standard auslösen
+   - standard_checks:         angekreuzte Punkte unter "Datenschutz und Sicherheit" ("*" = alle)
+   - standard_paths:          Glob-Muster für Dateien unter "Betroffene Dateien"
+   - standard_keywords:       Stichwörter, gesucht nur in "Ziel" und "Akzeptanzkriterien"
+   - always_standard_labels:  Jira-Labels (ohne Groß/Klein)
+Express und Standard haben dieselbe Mindestqualität (Analyse, Code- und Test-Review, volle
+Testsuite). Standard prüft tiefer: unabhängiges Plan-Review, ein Builder pro Task, tieferes Review.
 Der Mensch kann hochstufen, aber nicht ohne Begründung herabstufen.
 """
 from __future__ import annotations
@@ -33,34 +36,46 @@ def _section(text: str, heading: str) -> str:
     return m.group(1) if m else ""
 
 
+def _checked(text: str, heading: str) -> list[str]:
+    return [i.strip() for i in re.findall(r"^\s*-\s*\[[xX]\]\s*(.+)$", _section(text, heading), re.MULTILINE)]
+
+
+def route_result(text: str, rules: dict) -> tuple[str, list[str]]:
+    split_sizes = rules.get("split_sizes") or rules.get("standard_sizes") or ["L", "XL"]
+    size = re.search(r"^size:\s*(\w+)", text, re.MULTILINE)
+    if size and size.group(1).upper() in {s.upper() for s in split_sizes}:
+        return "split", [f"Größe {size.group(1)}: Story in 2–4 Stories der Größe S/M schneiden, nicht umsetzen"]
+    reasons = route(text, rules)
+    return ("standard" if reasons else "express"), reasons
+
+
 def route(text: str, rules: dict) -> list[str]:
     reasons: list[str] = []
 
-    size = re.search(r"^size:\s*(\w+)", text, re.MULTILINE)
-    if size and size.group(1).upper() in {s.upper() for s in rules["standard_sizes"]}:
-        reasons.append(f"Größe {size.group(1)} (epic-sized) – Schnitt prüfen")
+    for item in _checked(text, "Risikomerkmale"):
+        name = item.split(":")[0].split("–")[0].strip()
+        if any(name.lower().startswith(f.lower()) for f in rules.get("standard_features", [])):
+            reasons.append(f"Risikomerkmal angekreuzt: {item}")
 
-    checks = ["*"] if rules.get("checked_boxes_force_standard") is True else rules["standard_checks"]
-    checked = re.findall(r"^\s*-\s*\[[xX]\]\s*(.+)$", _section(text, "Datenschutz und Sicherheit"), re.MULTILINE)
-    for item in checked:
-        item = item.strip()
+    checks = ["*"] if rules.get("checked_boxes_force_standard") is True else rules.get("standard_checks", [])
+    for item in _checked(text, "Datenschutz und Sicherheit"):
         if "*" in checks or any(item.lower().startswith(c.lower()) for c in checks):
             reasons.append(f"Regulierter Bereich angekreuzt: {item}")
 
     touches = re.findall(r"^\s*-\s*`?([\w./*\-]+)`?(?:[ \t].*)?$", _section(text, "Betroffene Dateien"), re.MULTILINE)
     for t in touches:
-        for pattern in rules["standard_paths"]:
+        for pattern in rules.get("standard_paths", []):
             if fnmatch.fnmatch(t, pattern):
                 reasons.append(f"Datei '{t}' fällt unter '{pattern}'")
 
     scope = (_section(text, "Ziel") + "\n" + _section(text, "Akzeptanzkriterien")).lower()
-    for kw in rules["standard_keywords"]:
+    for kw in rules.get("standard_keywords", []):
         if kw.lower() in scope:
             reasons.append(f"Stichwort '{kw}' in Ziel oder Akzeptanzkriterien")
 
     labels = re.findall(r"^labels:\s*\[(.*)\]", text, re.MULTILINE)
     label_set = {l.strip().strip("'\"").lower() for group in labels for l in group.split(",") if l.strip()}
-    for lab in rules["always_standard_labels"]:
+    for lab in rules.get("always_standard_labels", []):
         if lab.lower() in label_set:
             reasons.append(f"Label '{lab}'")
     return reasons
@@ -75,10 +90,9 @@ def main() -> int:
         print(json.dumps({"mode": "standard", "reasons": ["Keine Spec vorhanden – im Zweifel Standard"]},
                          ensure_ascii=False))
         return 0
-    reasons = route(spec.read_text(encoding="utf-8"), load_config()["risk"])
-    print(json.dumps({"mode": "standard" if reasons else "express", "reasons": reasons},
-                     ensure_ascii=False, indent=2))
-    return 0
+    mode, reasons = route_result(spec.read_text(encoding="utf-8"), load_config()["risk"])
+    print(json.dumps({"mode": mode, "reasons": reasons}, ensure_ascii=False, indent=2))
+    return 3 if mode == "split" else 0
 
 
 if __name__ == "__main__":

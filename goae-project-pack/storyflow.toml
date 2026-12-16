@@ -23,16 +23,28 @@ lint_command = ""                              # im Repo ist kein Linter eingeri
 # → Word-Export prüfen. Gibt es im Repo noch nicht (eigene Story, Ordner tests/feature).
 # Bis dahin nicht erzwingen, sonst ist das Gate bei jeder Story rot.
 feature_test_command = ""
-feature_test_required = false
+integration_command = ""
 test_name_must_contain_ac_id = true            # Vorgabe aus dem Testkatalog
+allowed_skips = 0                              # xfail (z. B. Golden-Set-Referenzdokumente) zählt nicht als übersprungen
+
+[gate]
+# PASS / FAIL / NOT_CONFIGURED. FAIL blockiert immer, NOT_CONFIGURED nur bei Pflicht.
+# Lint ist optional, bis ein Linter eingerichtet ist (Entscheidung 16.12.2026). Danach
+# lint_command setzen und "lint" nach required verschieben. Feature-Test ebenso.
+required = ["tests", "spec-format", "freigaben-analyse", "ac-id-traceability", "secret-scan", "reviews"]
+optional = ["lint", "feature-test", "integration"]
 
 [ac_ids]
 pattern = 'AC-(?:[A-Z0-9]+-)*[0-9]+'           # [ANNAHME] an echte Katalog-IDs anpassen
 
 [risk]
-# Express ist der Normalfall, Standard bei großen Stories oder regulierten Bereichen.
+# Express ist der Normalfall, Standard bei regulierten Bereichen (gleiche Mindestqualität,
+# Standard prüft tiefer). L/XL wird nicht umgesetzt, sondern geschnitten.
 # [ANNAHME] Was im GoÄ-Projekt "reguliert" heißt, entscheidet das Team. Vorschlag unten.
-standard_sizes = ["L", "XL"]
+split_sizes = ["L", "XL"]
+# Risikomerkmale, die Claude in der Spec ankreuzt ("## Risikomerkmale") und die Standard auslösen
+standard_features = ["Authentifizierung oder Rechte", "Secrets oder Konfiguration", "Infrastruktur oder Deployment",
+                     "Datenmigration oder Schemaänderung", "Neue externe Schnittstelle"]
 # Angekreuzte Punkte unter "Datenschutz und Sicherheit" der Spec, die Standard erzwingen.
 # Personenbezogene Daten und Kundendokumente lösen in beiden Modi die Datenschutzprüfung aus.
 # [ANNAHME] Sollen alle Stories mit Kundendokumenten oder LLM-Pipeline Standard sein, hier
@@ -51,13 +63,11 @@ standard_keywords = ["personenbezogen", "SSO", "Key Vault", "EU AI Act"]
 # Labels in Jira sind klein geschrieben (z. B. stage-2, bf2-16); Vergleich ohne Groß/Klein.
 always_standard_labels = ["stage-3", "datenschutz"]
 
-[analysis]
-# Im Express-Modus wird die Analyse übersprungen. GoÄ hat viel Bestandscode: Mit true läuft sie
-# auch im Express-Modus, sobald die Spec eine bestehende Datei nennt. [ANNAHME] Team entscheidet.
-required_in_express = false
+# Ab Storyflow 0.3.0 läuft die Code-Analyse in beiden Modi (kein Schalter mehr).
 
 [fix]
-max_attempts = 3
+max_attempts_per_cause = 3   # erfolglose Versuche je Ursache
+max_causes = 5               # verschiedene Ursachen pro Story-Lauf
 
 [guard]
 # Claude ändert diese Dateien nie selbst; Änderungen über eigene Infra-Story und Menschen
@@ -76,4 +86,4 @@ status_in_review = ""                # [ANNAHME] Im Projekt GO gibt es "In Revie
 
 [github]
 create_issue = true        # GitHub-Issue pro Story, Jira bleibt führend
-draft_pr_on_start = true   # Draft-PR bei /storyflow:start, nach der Build-Freigabe
+draft_pr_on_start = true   # Draft-PR bei /storyflow:start, nach der gemeinsamen Freigabe
