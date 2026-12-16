@@ -50,39 +50,53 @@ Welche Dateien, Funktionen und Tests gibt es schon, worauf baut die Story auf? T
 Dateien unter "Betroffene Dateien" ein, die du gesehen hast oder die neu entstehen (dann
 mit "(neu)" kennzeichnen). Der Risk-Router liest diese Liste.
 
-## 3. Definition of Ready prüfen
+## 3. Definition of Ready prüfen (beide Modi gleich)
 Prüfe die Kriterien aus der Constitution (`CLAUDE.md`, Abschnitt Definition of Ready).
 Mindestens:
 - Akzeptanzkriterien vorhanden und testbar formuliert
 - Blockierende Issues erledigt
-- Keine Abhängigkeit von einer offenen Entscheidung
-- Größe passt (S oder M). L/XL: schlage einen Schnitt in 2–4 Stories vor und halte an.
+- Keine Abhängigkeit von einer offenen Entscheidung (Entscheidungs-Hub)
+- Größe passt (S oder M). L/XL: Schnitt in 2–4 Stories vorschlagen und anhalten
+  (`risk.py` meldet dann `split`, eine Freigabe ist nicht möglich).
 
-Ist etwas nicht erfüllt: nenne die Lücke konkret, schlage eine Lösung vor und halte an.
+Ergebnis ist immer eine sichtbare Entscheidung mit Gründen:
+- **Weiter:** alle Kriterien erfüllt, keine offenen `[blocker]`-Punkte.
+- **Stopp:** nenne jede Lücke konkret, schlage eine Lösung vor und halte an.
 
-## 4. Spec schreiben
+## 4. Fragerunden (beide Modi, adaptiv)
+Fragen stellst du nur, wenn sie nötig sind: bei Unklarheiten, Widersprüchen oder Annahmen,
+die das Ergebnis ändern. Keine Fragen → direkt weiter.
+- **Höchstens 5 Fragen pro Runde.** Sortiere nach Wichtigkeit, blockierende zuerst.
+- Trenne in jeder Runde sichtbar:
+  1. **Fachliche Anforderungen** (was der Intent Owner entscheidet),
+  2. **Technische Annahmen** (was du aus dem Code ableitest und er nur bestätigen muss),
+  3. **Offene Punkte** (was noch fehlt).
+- Bleiben nach einer Runde **blockierende** Fragen offen, folgt eine weitere Runde. Eine Story
+  mit mehr als 5 nötigen Fragen bleibt nach der ersten Runde stehen; implementiert wird nie,
+  solange ein `[blocker]` offen ist.
+- In der Spec steht jede offene Frage unter "Offene Punkte" mit `[blocker]` oder `[info]`.
+  Beantwortete Blocker markierst du mit `[geklärt]` und trägst die Antwort ein.
+  `state.py approve … plan` verweigert die Freigabe, solange ein `[blocker]` offen ist.
+
+## 5. Spec schreiben
 Lege `specs/<KEY>/spec.md` nach `${CLAUDE_PLUGIN_ROOT}/templates/spec.md` an.
 - Jedes Akzeptanzkriterium bekommt eine AC-ID nach dem Muster aus `storyflow.toml` und
   steht in der ersten Spalte der Tabelle "Akzeptanzkriterien". Gibt es im Testkatalog
   schon IDs, übernimm sie unverändert (z. B. AC-AUTH-01).
-- Kreuze unter "Datenschutz und Sicherheit" ehrlich an, was berührt wird. Davon hängen
-  Modus und Datenschutzprüfung ab.
-- Setze `status: ready-for-review`. Den Status `reviewed` setzt nur der Intent Owner
-  (ein Hook verhindert, dass du es tust).
+- "Technische Annahmen" und "Offene Punkte" getrennt von den Akzeptanzkriterien führen.
+- **Risikomerkmale** ehrlich ankreuzen, je Punkt ein Halbsatz Begründung. Daraus und aus
+  "Datenschutz und Sicherheit" entscheidet `risk.py` den Modus reproduzierbar.
+- Setze `status: ready-for-review`. Freigaben laufen nicht über den Spec-Status, sondern über
+  die gemeinsame Freigabe (`/storyflow:next`, Phase 6). Die Zeile `unlock:` setzt nur ein Mensch.
 - Prüfe danach die Form: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/spec_check.py" <KEY>`. Exit 1: Fehler beheben, erneut prüfen.
 
-## 5. Gate (nach `risk.py`, siehe `/storyflow:next`)
-- **Express:** Kein eigenes Spec-Gate. Die Spec wird beim Gate "Build freigeben" zusammen
-  mit dem Plan gezeigt.
-- **Standard:** Führe ein kurzes Interview mit höchstens 5 Fragen, die nur der Intent
-  Owner beantworten kann, und arbeite die Antworten ein. Danach prüft der Intent Owner
-  die Spec (Spec-Runde) und setzt selbst `status: reviewed`. Weiter erst dann. Eine
-  freigegebene Spec änderst du nicht mehr; ein Hook verhindert das.
-- **Wenn der Mensch die Datei nicht selbst öffnen kann** (Claude-Cloud-Sitzung: Der
-  Arbeitsordner liegt nicht auf seinem Rechner): Committe nur `specs/<KEY>/` auf einen
-  Review-Branch `spec/<KEY>` (reiner Spec-Commit, vom Hook erlaubt; Branch anlegen und
-  committen als getrennte Befehle, siehe `/storyflow:start`), pushe ihn und nenne den
-  Bearbeiten-Link `https://github.com/<owner>/<repo>/edit/spec/<KEY>/specs/<KEY>/spec.md`.
-  Der Intent Owner setzt den Status dort und committet. Danach `git pull` auf `spec/<KEY>` und
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/spec_check.py" <KEY>`. Meldet die Prüfung einen Formfehler, nennst du ihn; korrigieren muss
-  ihn der Mensch, weil die Spec freigegeben ist.
+## 6. Kein eigenes Spec-Gate
+Die Spec wird nicht mehr einzeln freigegeben. Der Mensch sieht sie bei der **gemeinsamen
+Freigabe** zusammen mit Analyse und Plan (`/storyflow:next`, Phase 6) – in beiden Modi.
+
+**Wenn der Mensch die Dateien nicht selbst öffnen kann** (Claude-Cloud-Sitzung): Committe vor
+der gemeinsamen Freigabe nur `specs/<KEY>/` auf einen Review-Branch `spec/<KEY>` (reiner
+Spec-Commit, vom Hook erlaubt; Branch anlegen und committen als getrennte Befehle), pushe ihn
+und nenne die Links `https://github.com/<owner>/<repo>/blob/spec/<KEY>/specs/<KEY>/spec.md`
+und `…/plan.md`. Der Mensch gibt im Chat frei. Diesen Branch **nicht mergen lassen**: Der
+Feature-Branch übernimmt den Ordner (`/storyflow:start`).

@@ -11,7 +11,7 @@
       "name": "storyflow",
       "source": "./plugins/storyflow",
       "description": "Spec-first Pipeline von der User Story bis zum geprüften Pull Request.",
-      "version": "0.2.9"
+      "version": "0.3.0"
     }
   ]
 }

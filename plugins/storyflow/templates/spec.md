@@ -1,12 +1,11 @@
 ---
 story: <KEY>
 title: <Titel aus Jira>
-status: draft            # draft | ready-for-review | reviewed (nur Intent Owner, Standard-Modus)
+status: draft            # draft | ready-for-review (Freigabe läuft über die gemeinsame Freigabe)
 mode: express            # express | standard (vom Risk-Router)
-size: S                  # S | M  (L/XL: zuerst schneiden, sonst Standard)
+size: S                  # S | M  (L/XL: nicht umsetzen, erst schneiden)
 labels: []
-reviewed_by:             # Intent Owner (trägt der Mensch ein)
-reviewed_at:
+# unlock:                # setzt NUR ein Mensch ("unlock: <Name> <Datum>"), um eine freigegebene Spec zu entsperren
 ---
 
 # <KEY> – <Titel>
@@ -15,6 +14,8 @@ reviewed_at:
 <Ein Satz: wer bekommt welchen Nutzen.>
 
 ## Akzeptanzkriterien
+Fachliche Anforderungen, testbar formuliert.
+
 | AC-ID | Kriterium (testbar) | Quelle |
 |---|---|---|
 | AC-<…>-01 | … | Jira / Testkatalog |
@@ -22,9 +23,22 @@ reviewed_at:
 ## Nicht-Ziele
 - …
 
+## Technische Annahmen
+Aus dem Code abgeleitet, vom Menschen nur zu bestätigen.
+- …
+
 ## Betroffene Dateien
 - `pfad/zur/datei.py`
 - `pfad/zur/neuen_datei.py` (neu)
+
+## Risikomerkmale
+Ehrlich ankreuzen, je Punkt ein Halbsatz Begründung. Daraus entscheidet `risk.py` den Modus.
+- [ ] Authentifizierung oder Rechte
+- [ ] Secrets oder Konfiguration
+- [ ] Infrastruktur oder Deployment
+- [ ] Datenmigration oder Schemaänderung
+- [ ] Neue externe Schnittstelle
+- [ ] Änderung an bestehendem Verhalten, auf das andere Stories bauen
 
 ## Datenschutz und Sicherheit
 - [ ] Personenbezogene Daten
@@ -37,5 +51,7 @@ reviewed_at:
 ## Abhängigkeiten und offene Entscheidungen
 - …
 
-## Offene Fragen an den Intent Owner
-- …
+## Offene Punkte
+Jede Frage mit `[blocker]` (muss vor der Freigabe geklärt sein) oder `[info]`.
+Geklärte Blocker: `[geklärt]` davor und die Antwort dahinter.
+- [info] …

@@ -15,8 +15,8 @@ Story: `$ARGUMENTS`
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/state.py" can-build <KEY>
   ```
   Exit 1: nicht bauen, Meldung an den Menschen. Ein Hook blockiert Code-Commits ohnehin,
-  solange der Build nicht freigegeben ist, die Spec im Standard-Modus nicht `reviewed` ist,
-  die Pflichtanalyse fehlt oder ein kritischer Befund offen ist.
+  solange die gemeinsame Freigabe fehlt oder durch einen Unlock ungültig ist, die Analyse
+  fehlt, ein kritischer Befund offen ist oder angekündigtes Refactoring nicht freigegeben ist.
 - Testarten aus dem Plan lesen (Abschnitt "Pflicht-Testarten").
 
 ## Builder
@@ -41,10 +41,19 @@ grün gesehen (ja/nein), Commit.
   (`tests.feature_test_command` aus `storyflow.toml`). Er muss grün bleiben.
 - Ist im Plan "Integrationstest" oder "Feature-Test erweitert" angekreuzt, diese Tests
   ebenfalls test-first schreiben (mit AC-ID im Namen) und im Feature-Test-Ordner ablegen.
-- Ist kein Feature-Test konfiguriert, aber `feature_test_required = true`, schlage einen
-  minimalen Feature-Test als eigene Story vor. Nicht still weiterbauen.
+- Ist kein Feature-Test konfiguriert, aber in `[gate] required` als Pflicht eingetragen, schlage
+  einen minimalen Feature-Test als eigene Story vor. Nicht still weiterbauen.
+
+## Komplette Testsuite nach der letzten Änderung
+Nach dem letzten Task läuft immer die **komplette Unit-Testsuite** (`tests.command`), dazu
+betroffene Integrations-/Feature-Tests laut Plan. Zähle in `run.md`, wie viele Tests liefen.
+Keine Tests gelaufen, übersprungene Tests ohne Erlaubnis oder fehlender Testbefehl
+blockieren das Gate (`gate.py`).
 
 ## Grenzen
+- **Refactoring** nur, wenn es im Plan steht und eigens freigegeben ist. Ältere Tests der
+  betroffenen AC-IDs müssen grün bleiben. Ungeplantes Aufräumen: nicht machen, in `run.md`
+  notieren.
 - Nur ändern, was der Plan vorsieht. Neue Erkenntnisse, die den Plan sprengen, in
   `run.md` notieren und den Menschen fragen.
 - Keine neuen Abhängigkeiten ohne Eintrag im Plan.

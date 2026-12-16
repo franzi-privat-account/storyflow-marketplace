@@ -8,8 +8,12 @@ disable-model-invocation: true
 
 Story: `$ARGUMENTS`
 
-Voraussetzung: `specs/<KEY>/evidence.json` hat `"passed": true` und `evidence.md`
-listet keine offenen `blocker`/`major`.
+Voraussetzung: Das letzte Gate ist grün **auf dem aktuellen Code-Stand**:
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/gate.py" fresh <KEY>
+```
+Exit 1: Code wurde nach dem Gate geändert oder das Gate war rot → zurück zu `/storyflow:verify`.
+Nach jedem weiteren Code-Push muss das Gate erneut laufen (in CI über Statuschecks erzwingen).
 
 Lehnt `gh` einen Befehl mit "GraphQL is not available" ab (Cloud-Sitzung), nimm die REST-Befehle aus `${CLAUDE_PLUGIN_ROOT}/templates/github-rest.md`.
 
@@ -21,16 +25,22 @@ Lehnt `gh` einen Befehl mit "GraphQL is not available" ab (Cloud-Sitzung), nimm 
    - Link zum Jira-Issue, Ziel in einem Satz
    - Tabelle AC-ID → Test → Testart → Status
    - Gate-Ergebnis aus `evidence.json` inkl. Feature-Test
+   - Gate-Status je Prüfung (PASS / FAIL / NOT_CONFIGURED, Pflicht oder optional), Commit
    - Analyse-Befunde aus `analysis.json`: aufgelöste mit Person und Grund, offene niedrige
-   - Review-Befunde und wie sie gelöst wurden, Anzahl Fix-Versuche
+   - Review-Befunde aus `reviews.json` und wie sie gelöst wurden; **akzeptierte hohe Befunde**
+     mit Person und Begründung; Fix-Versuche je Ursache
+   - **Refactoring-Freigabe** (wer, was) oder "kein Refactoring"
+   - **Restrisiken**
    - Datenschutz/Sicherheit: was berührt wurde, was geprüft wurde
    - Offene Punkte und Annahmen
-   - Freigaben: wer die Spec (Standard) und den Build freigegeben hat (`state.json`)
+   - Freigaben: wer Spec, Analyse und Plan gemeinsam freigegeben hat, ggf. Unlocks und
+     erneute Freigaben (`state.json`)
    - Abschnitt **"Abnahme durch Intent Owner"**: pro AC-ID eine Checkbox mit dem Kriterium
      in einem Satz und dem Test, der es belegt, und der Satz: "Ist die Abnahme beim Merge
      nicht eingetragen, gilt der Merge durch den Intent Owner als Abnahme."
    - Hinweis: "Erstellt mit Storyflow, vor Merge durch Menschen prüfen"
-3. Draft-PR auf bereit setzen: `gh pr ready`.
+3. Draft-PR auf bereit setzen: `gh pr ready` – **nur** wenn `gate.py fresh` grün ist. Ein PR
+   ohne beide Reviews oder mit offenen kritischen/hohen Befunden bleibt Draft.
    Gibt es ein GitHub-Issue (siehe `run.md`): AC-Checkliste im Issue abhaken, die durch
    grüne Tests belegt sind (`gh issue edit`), und prüfen, dass der PR `Closes #<issue>` enthält.
 4. Jira (`[jira]` in `storyflow.toml`):
@@ -66,4 +76,7 @@ Lehnt `gh` einen Befehl mit "GraphQL is not available" ab (Cloud-Sitzung), nimm 
      nicht weiter versuchen: Der Mensch löscht über den Button "Delete branch" im PR.
    Ist der PR geschlossen, aber nicht gemergt: Lauf auf `blocked` und fragen.
 
-Mergen, Freigeben und Deployen machst du nicht.
+Mergen, Freigeben und Deployen machst du nicht (ein Hook blockiert `gh pr merge` und die
+Merge-API). Verbindlich wird das erst mit GitHub Branch Protection auf dem Hauptbranch:
+Pull Request mit mindestens einem Review, Statuscheck "Storyflow Gate" erforderlich, neue
+Commits machen Reviews ungültig. Das richtet ein Mensch in den Repo-Einstellungen ein.

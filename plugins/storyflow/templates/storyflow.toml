@@ -20,15 +20,28 @@ command = ""            # z. B. "pytest -q"
 lint_command = ""       # z. B. "ruff check ."
 # Standard-Feature-Test: fester Integrations-/End-to-End-Lauf, der bei JEDER Story läuft
 feature_test_command = ""      # z. B. "pytest -q tests/feature"
-feature_test_required = false  # true = Gate rot, solange kein Feature-Test konfiguriert ist
+feature_test_required = false  # alt; besser "feature-test" in [gate] required eintragen
+integration_command = ""       # optional: Integrationstests, laufen zusätzlich zur Unit-Suite
 test_name_must_contain_ac_id = true
+allowed_skips = 0              # übersprungene Tests (skipped), die das Gate erlaubt; xfail zählt nicht
+
+[gate]
+# Jede Prüfung meldet PASS, FAIL oder NOT_CONFIGURED. FAIL blockiert immer.
+# NOT_CONFIGURED blockiert nur bei Pflichtprüfungen. Neue Projekte: lint gehört in required,
+# sobald ein Linter eingerichtet ist.
+required = ["tests", "spec-format", "freigaben-analyse", "ac-id-traceability", "secret-scan", "reviews"]
+optional = ["lint", "feature-test", "integration"]
 
 [ac_ids]
 pattern = 'AC-(?:[A-Z0-9]+-)*[0-9]+'   # endet auf Ziffern, z. B. AC-S2-014
 
 [risk]
-# Express ist der Normalfall. Standard bei großen Stories oder regulierten Bereichen.
-standard_sizes = ["L", "XL"]
+# Express ist der Normalfall, Standard bei regulierten Bereichen. Gleiche Mindestqualität,
+# Standard prüft tiefer. L/XL wird nicht umgesetzt, sondern geschnitten.
+split_sizes = ["L", "XL"]
+# Risikomerkmale, die Claude in der Spec ("## Risikomerkmale") ankreuzt und die Standard auslösen
+standard_features = ["Authentifizierung oder Rechte", "Secrets oder Konfiguration", "Infrastruktur oder Deployment",
+                     "Datenmigration oder Schemaänderung", "Neue externe Schnittstelle"]
 # Angekreuzte Punkte unter "Datenschutz und Sicherheit", die als reguliert gelten ("*" = alle).
 # Personenbezogene Daten und Kundendokumente lösen in beiden Modi die Datenschutzprüfung aus.
 standard_checks = ["Authentifizierung oder Rechte", "Secrets oder Konfiguration", "Infrastruktur oder Deployment"]
@@ -36,11 +49,9 @@ standard_paths = []     # Glob-Muster, z. B. "src/auth/**"
 standard_keywords = []  # gesucht nur in "Ziel" und "Akzeptanzkriterien"
 always_standard_labels = []
 
-[analysis]
-required_in_express = false   # true = Analyse auch im Express-Modus, sobald Bestandscode betroffen ist
-
 [fix]
-max_attempts = 3
+max_attempts_per_cause = 3   # erfolglose Versuche je Ursache, danach entscheidet ein Mensch
+max_causes = 5               # verschiedene Ursachen pro Story-Lauf
 
 [guard]
 protected_paths = []    # Dateien, die Claude nie ändern darf

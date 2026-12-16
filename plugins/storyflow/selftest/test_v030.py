@@ -344,7 +344,7 @@ def test_skills_describe_new_flow():
     nxt = read("skills/next/SKILL.md")
     assert "gemeinsame Freigabe" in nxt and "spec-review" not in nxt.split("## Ablauf")[1].split("## Regeln")[0]
     req = read("skills/require/SKILL.md")
-    assert "höchstens 5" in req and "Runde" in req and "[blocker]" in req
+    assert "höchstens 5" in req.lower() and "Runde" in req and "[blocker]" in req
     assert "Technische Annahmen" in read("templates/spec.md") and "Risikomerkmale" in read("templates/spec.md")
     assert "## Refactoring" in read("templates/plan.md")
     ver = read("skills/verify/SKILL.md")

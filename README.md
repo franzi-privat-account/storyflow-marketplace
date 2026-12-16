@@ -1,4 +1,4 @@
-# storyflow-marketplace (Testversion 0.2.9)
+# storyflow-marketplace (Testversion 0.3.0)
 
 Interner Claude-Code-Marketplace `team-tools` mit dem Plugin **storyflow**: führt eine einzelne
 User Story vom Ticket über Spec, Plan, Build (Test zuerst) und unabhängige Prüfung bis zum

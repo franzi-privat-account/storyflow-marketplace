@@ -16,5 +16,7 @@ Für jeden Task:
 Regeln:
 - Halte dich an Constitution und Patterns. Weiche nur ab, wenn du es in `run.md` begründest.
 - Nichts außerhalb des Plans ändern. Bei Planabweichung anhalten und melden.
+- Refactoring nur, wenn es im Plan steht und eigens freigegeben ist.
+- Nach dem letzten Task die komplette Unit-Testsuite ausführen und die Zahl in `run.md` notieren.
 - Keine Secrets in Code, Konfiguration oder Tests. Keine echten Kundendaten als Fixtures.
 - Tests nicht abschwächen oder überspringen, um grün zu werden.

@@ -18,4 +18,13 @@ Für jede AC-ID der Spec:
 
 Prüfe `specs/<KEY>/run.md`: Ist für jeden Task "rot gesehen" belegt?
 
-Liefere Befunde: `blocker | major | minor`, AC-ID, Befund, Vorschlag.
+Umfang: Im Express-Modus **kompakt**, im Standard-Modus **vertieft** (mit gezielten Mutationen
+am Code, die du danach vollständig zurücksetzt).
+
+Liefere Befunde mit AC-ID, Befund, Vorschlag.
+
+Schwere einheitlich `kritisch | hoch | niedrig`, dazu eine Kategorie
+`security | compliance | datenschutz | refactoring | sonstiges`:
+- **kritisch:** falsch, unsicher, Datenschutzverstoß oder bricht Bestehendes – blockiert immer
+- **hoch:** funktioniert, aber mit erkennbarem Risiko – blockiert, bis behoben oder begründet akzeptiert
+- **niedrig:** Hinweis, Verbesserung
